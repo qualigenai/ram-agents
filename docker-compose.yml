@@ -1,0 +1,37 @@
+services:
+  searxng:
+    image: searxng/searxng:latest   # pin a tag after your first successful run
+    ports: ["127.0.0.1:8888:8080"]
+    volumes: ["./searxng:/etc/searxng"]
+    environment:
+      SEARXNG_SECRET: ${SEARXNG_SECRET:-local-dev-only}
+    restart: unless-stopped
+
+  ollama:
+    image: ollama/ollama:latest
+    profiles: ["cloud"]
+    volumes: ["ollama:/root/.ollama"]
+    restart: unless-stopped
+
+  app:
+    build: .
+    profiles: ["cloud"]
+    environment:
+      OLLAMA_BASE_URL: http://ollama:11434
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5:7b}
+      SEARXNG_URL: http://searxng:8080
+      API_KEY: ${API_KEY:-}
+    depends_on: [ollama, searxng]
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2
+    profiles: ["cloud"]
+    ports: ["80:80", "443:443"]
+    command: caddy reverse-proxy --from ${DOMAIN:-localhost} --to app:8000
+    volumes: ["caddy_data:/data"]
+    restart: unless-stopped
+
+volumes:
+  ollama:
+  caddy_data:
