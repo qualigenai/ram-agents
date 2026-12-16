@@ -1,4 +1,6 @@
 """Deep Research Agent: Planner -> Researcher -> Writer (LangGraph)."""
+
+import re
 import sys
 from typing import TypedDict
 
@@ -19,6 +21,18 @@ class State(TypedDict, total=False):
     notes: list[str]
     sources: list[str]
     report: str
+
+def check_citations(body: str, total: int) -> str:
+    """List sources never cited and citation numbers that match no source."""
+    groups = re.findall(r"\[(\d+(?:\s*,\s*\d+)*)\]", body)  # [1] and [2, 3]
+    cited = {int(n) for group in groups for n in group.split(",")}
+    unused = [n for n in range(1, total + 1) if n not in cited]
+    invalid = sorted(n for n in cited if not 1 <= n <= total)
+    show = lambda nums: ", ".join(map(str, nums)) or "none"
+    return (f"## Citation check\n- Unused sources: {show(unused)}\n"
+            f"- Invalid citations: {show(invalid)}")
+
+
 
 
 def build_graph(llm=None, search=web_search, fetch=fetch_page):
@@ -61,7 +75,8 @@ def build_graph(llm=None, search=web_search, fetch=fetch_page):
             f"Question: {state['question']}\n\nNotes:\n" + "\n\n".join(state["notes"])
         ).content
         refs = "\n".join(f"{i}. {url}" for i, url in enumerate(state["sources"], 1))
-        return {"report": f"{body}\n\n## Sources\n{refs}"}
+        check = check_citations(body, len(state["sources"]))
+        return {"report": f"{body}\n\n## Sources\n{refs}\n\n{check}"}
 
     def no_results(state: State) -> State:
         return {"report": "No sources found. Check SearXNG, then try rephrasing."}

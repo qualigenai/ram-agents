@@ -3,7 +3,7 @@ from types import SimpleNamespace
 from fastapi.testclient import TestClient
 
 from agents.deep_research.api import app
-from agents.deep_research.graph import Plan, build_graph
+from agents.deep_research.graph import Plan, build_graph, check_citations
 
 
 class FakeLLM:
@@ -31,3 +31,8 @@ def test_api_rejects_bad_key(monkeypatch):
     r = TestClient(app).post("/research", json={"question": "hello there"},
                              headers={"x-api-key": "wrong"})
     assert r.status_code == 401
+
+def test_citation_check():
+    result = check_citations("a [1] b [2, 3] c [9]", total=4)
+    assert "Unused sources: 4" in result
+    assert "Invalid citations: 9" in result
